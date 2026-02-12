@@ -1,0 +1,9 @@
+# Credentials and sensitive data
+.lavaflow-creds
+*-creds
+*.key
+*.pem
+
+# Temporary files
+*.tmp
+.DS_Store
