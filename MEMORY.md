@@ -2,6 +2,25 @@
 
 ## Active Projects
 
+### Call Analysis Dashboard - ✅ PRODUCTION
+**Status:** Live and working (customer's preferred version)
+**Script:** `/Users/jerry/transcript_scanner_STABLE.py`
+**Schedule:** Daily at 5 PM PST (7 PM CST)
+**Cost:** ~$0.13 per call × ~20 calls/day = ~$2.60/day
+
+**Features:**
+- Employee leaderboard (ranked by quality scores)
+- Time-of-day insights (best/worst hours)
+- Call complexity analysis (longer vs shorter calls)
+- High-priority alerts (cancellation risk, angry customers)
+- Clickable "Listen to Recording" buttons
+- Best/worst call examples for coaching
+
+**Data:** Google Sheet (Krisp Call Transcripts) → Claude AI analysis → HTML email
+**Recipients:** johnn@quotetexas.com, shane@quotetexas.com
+
+**Important:** Keep ONLY "Transcript created" webhook enabled in Krisp (not notes/outline)
+
 ### Business Dashboard (LavaFlow Metrics)
 **Goal**: Automated reporting system for Quote Texas Insurance sales metrics
 **Status**: Data collection phase - blocked on VM download issue
