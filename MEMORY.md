@@ -2,21 +2,38 @@
 
 ## Active Projects
 
-### Call Analysis Dashboard - ✅ PRODUCTION
-**Status:** Live and working (customer's preferred version)
-**Script:** `/Users/jerry/transcript_scanner_STABLE.py`
-**Schedule:** Daily at 5 PM PST (7 PM CST)
-**Cost:** ~$0.13 per call × ~20 calls/day = ~$2.60/day
+### Call Analysis Dashboard - ✅ PRODUCTION (v1.0 - Feb 12, 2026)
+**Status:** Live and working
+**Script:** `/Users/jerry/transcript_scanner.py`
+**Backup:** `/Users/jerry/transcript_scanner_STABLE.py` (old version)
+**Schedule:** Daily at 5 PM CST (3 PM PST = `0 15 * * *` cron)
+**Cost:** ~$0.025 per call × ~60 calls/day = ~$1.50/day (~$45/month)
 
 **Features:**
-- Employee leaderboard (ranked by quality scores)
+- Employee leaderboard (ranked by sentiment scores)
 - Time-of-day insights (best/worst hours)
 - Call complexity analysis (longer vs shorter calls)
-- High-priority alerts (cancellation risk, angry customers)
+- High-priority alerts (risk level, cancellation intent)
 - Clickable "Listen to Recording" buttons
 - Best/worst call examples for coaching
+- **Red flag attachment** (text file with detailed flagged calls)
+- **Google Sheets integration** (Call_Analysis tab for Looker Studio)
 
-**Data:** Google Sheet (Krisp Call Transcripts) → Claude AI analysis → HTML email
+**Analysis Format (v1.0):**
+- Sentiment Score: 1-10 (1=angry, 10=happy)
+- Risk Level: Low/Medium/High/Unknown
+- Cancellation Intent: Yes/No
+- Priority Flag: Yes/No
+- Call Type: Sales/Service/Backend
+- Key Issues: Array of strings
+- Next Best Action: Array of strings
+
+**Data Flow:**
+1. Google Sheet (Krisp Call Transcripts) → Raw webhook events
+2. Python script filters & analyzes with Claude AI
+3. Writes to Call_Analysis sheet (upsert by Meeting_ID)
+4. Sends HTML email + red flag attachment
+
 **Recipients:** johnn@quotetexas.com, shane@quotetexas.com
 
 **Important:** Keep ONLY "Transcript created" webhook enabled in Krisp (not notes/outline)
