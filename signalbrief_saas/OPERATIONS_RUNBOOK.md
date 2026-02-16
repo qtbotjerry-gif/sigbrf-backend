@@ -82,66 +82,47 @@ EOF
 - After updating .env file
 - Webhook not responding
 
-**Procedure:**
+**NEW: Persistent Webhook Scripts (Survives SSH Disconnect)**
 
+**Stop webhook:**
 ```bash
-# 1. Find current process
-ps aux | grep webhook_server.py | grep -v grep
-
-# 2. Kill existing process
-ps aux | grep webhook_server.py | grep -v grep | awk '{print $2}' | xargs kill 2>/dev/null
-
-# 3. Wait for process to stop
-sleep 2
-
-# 4. Verify stopped
-ps aux | grep webhook_server.py | grep -v grep
-# Expected: (no output)
-
-# 5. Start new instance
 cd /Users/jerry/.openclaw/workspace/signalbrief_saas
-nohup python3 webhook_server.py > /tmp/webhook_idempotent.log 2>&1 &
-
-# 6. Wait for startup
-sleep 3
-
-# 7. Verify running
-ps aux | grep webhook_server.py | grep -v grep
-# Expected: 1 process
-
-# 8. Test endpoint
-curl -s http://localhost:4242/webhook -X POST -d '{"test":true}' -H "Content-Type: application/json"
-# Expected: {"error": "Invalid signature"}
-
-# 9. Check logs
-tail -20 /tmp/webhook_idempotent.log
-# Expected: Server startup messages
+./stop_webhook.sh
 ```
 
-**Automated script:**
-
+**Start webhook:**
 ```bash
-#!/bin/bash
-# restart_webhook.sh
+cd /Users/jerry/.openclaw/workspace/signalbrief_saas
+./run_webhook.sh
+```
 
-echo "Stopping webhook server..."
+**Features:**
+- ✅ Survives SSH disconnect
+- ✅ Survives terminal close
+- ✅ Logs to `/Users/jerry/logs/sigbrf_webhook.log`
+- ✅ Creates PID file at `/tmp/sigbrf_webhook.pid`
+- ✅ Auto-kills existing processes before start
+
+**Monitor logs:**
+```bash
+tail -f /Users/jerry/logs/sigbrf_webhook.log
+```
+
+**Check if running:**
+```bash
+curl -s http://localhost:4242/webhook -X POST -d '{"test":true}' -H "Content-Type: application/json"
+# Expected: {"error": "Invalid signature"}
+```
+
+**Manual restart (legacy method):**
+```bash
+# Stop
 ps aux | grep webhook_server.py | grep -v grep | awk '{print $2}' | xargs kill 2>/dev/null
 sleep 2
 
-echo "Starting webhook server..."
+# Start
 cd /Users/jerry/.openclaw/workspace/signalbrief_saas
-nohup python3 webhook_server.py > /tmp/webhook_idempotent.log 2>&1 &
-sleep 3
-
-echo "Verifying..."
-if ps aux | grep webhook_server.py | grep -v grep > /dev/null; then
-    echo "✓ Webhook server running"
-    PID=$(ps aux | grep webhook_server.py | grep -v grep | awk '{print $2}')
-    echo "  Process ID: $PID"
-else
-    echo "✗ Webhook server NOT running"
-    exit 1
-fi
+nohup python3 webhook_server.py >> /Users/jerry/logs/sigbrf_webhook.log 2>&1 &
 ```
 
 ### Restart ngrok
@@ -298,6 +279,162 @@ curl -s http://127.0.0.1:4040/api/tunnels | python3 -m json.tool
 curl -s https://YOUR-NGROK-URL.ngrok-free.dev/webhook -X POST \
   -d '{"test":true}' -H "Content-Type: application/json"
 # Expected: {"error": "Invalid signature"}
+```
+
+---
+
+## Health Check & Monitoring
+
+### Run Full System Health Check
+
+**Command:**
+```bash
+cd /Users/jerry/.openclaw/workspace/signalbrief_saas
+python3 main.py --health-check
+```
+
+**What it checks:**
+- ✅ Stripe API connectivity (Live mode)
+- ✅ Supadata API availability
+- ✅ Google Sheets access
+- ✅ Gmail SMTP credentials
+- ✅ Webhook secret configured
+- ✅ Webhook server running
+- ✅ ngrok tunnel active
+- ✅ Cron schedule exists
+
+**Output:**
+```
+✓ PASS | Stripe API (Live Mode)
+       Live mode, webhook secret configured
+
+✓ PASS | Google Sheets
+       Connected, 8 config entries
+
+✗ FAIL | Cron Schedule
+       No daily-run cron entry found
+
+SUMMARY: 7 passed, 1 failed
+```
+
+**Exit code:**
+- 0 = All checks passed
+- 1 = One or more checks failed
+
+**Use in monitoring:**
+```bash
+# Run hourly health check
+0 * * * * cd /Users/jerry/.openclaw/workspace/signalbrief_saas && python3 main.py --health-check >> /Users/jerry/logs/health_check.log 2>&1
+```
+
+### Error Logs
+
+**Centralized error log:**
+```
+/Users/jerry/logs/sigbrf_errors.log
+```
+
+**What's logged:**
+- Stripe webhook failures
+- Google Sheets write errors
+- SMTP send failures
+- API errors (Supadata, Claude)
+
+**Log format:**
+```
+[2026-02-15T22:05:00] STRIPE_WEBHOOK_CHECKOUT.SESSION.COMPLETED | User: test@example.com | Error: Timeout
+[2026-02-15T22:05:05] SHEETS_UPSERT_SUBSCRIPTION | Error: APIError 400
+[2026-02-15T22:05:10] EMAIL_SEND_DIGEST | User: user@example.com | Error: SMTP timeout
+```
+
+**Monitor errors:**
+```bash
+# Tail error log
+tail -f /Users/jerry/logs/sigbrf_errors.log
+
+# Count today's errors
+grep "$(date +%Y-%m-%d)" /Users/jerry/logs/sigbrf_errors.log | wc -l
+
+# Check for specific error type
+grep "STRIPE_WEBHOOK" /Users/jerry/logs/sigbrf_errors.log | tail -10
+```
+
+### Daily Run Summary Log
+
+**Location:**
+```
+/Users/jerry/logs/sigbrf_daily_summary.log
+```
+
+**What's logged:**
+- Users processed
+- Emails sent
+- Total AI cost
+- Errors count
+
+**Log format:**
+```
+[2026-02-15T07:30:00] Users: 5 eligible, 4 generated, 1 skipped | Emails: 4 sent | Cost: $0.52 | Errors: 0
+[2026-02-16T07:30:00] Users: 6 eligible, 6 generated, 0 skipped | Emails: 6 sent | Cost: $0.78 | Errors: 0
+```
+
+**Analysis:**
+```bash
+# View last 7 days
+tail -7 /Users/jerry/logs/sigbrf_daily_summary.log
+
+# Calculate weekly cost
+grep "$(date +%Y-%m)" /Users/jerry/logs/sigbrf_daily_summary.log | \
+  grep -oP 'Cost: \$\K[0-9.]+' | \
+  awk '{sum+=$1} END {print "Weekly total: $"sum}'
+
+# Check for error spikes
+grep "Errors: [1-9]" /Users/jerry/logs/sigbrf_daily_summary.log
+```
+
+### Backup System
+
+**Manual backup:**
+```bash
+cd /Users/jerry/.openclaw/workspace/signalbrief_saas
+python3 backup_sheets.py
+```
+
+**Output location:**
+```
+/Users/jerry/backups/sigbrf/YYYY-MM-DD.json
+```
+
+**List backups:**
+```bash
+python3 backup_sheets.py list
+```
+
+**What's backed up:**
+- All SB_* tables (Users, Subscriptions, Episodes, etc.)
+- Form Responses 1 & 2
+- Metadata (row counts, column headers)
+
+**Backup retention:**
+- Last 30 days kept automatically
+- Older backups deleted on each run
+
+**Set up nightly backup:**
+```bash
+# Add to crontab
+crontab -e
+
+# Add line (runs at 2 AM daily):
+0 2 * * * cd /Users/jerry/.openclaw/workspace/signalbrief_saas && python3 backup_sheets.py >> /Users/jerry/logs/backup.log 2>&1
+```
+
+**Restore (manual process):**
+```bash
+# Get restore instructions
+python3 backup_sheets.py restore /Users/jerry/backups/sigbrf/2026-02-15.json
+
+# Opens backup file with manual restore steps
+# Intentionally manual to prevent accidental data loss
 ```
 
 ---
